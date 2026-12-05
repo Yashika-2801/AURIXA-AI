@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" role="img" aria-labelledby="title">
+  <title id="title">AURIXA AI orbital A mark</title>
+  <defs><linearGradient id="aurixa" x1="7" y1="41" x2="41" y2="7" gradientUnits="userSpaceOnUse"><stop stop-color="#65d9ff"/><stop offset=".52" stop-color="#9b8cff"/><stop offset="1" stop-color="#d0b9ff"/></linearGradient></defs>
+  <path d="M24 4.5 42 39H6L24 4.5Z" stroke="url(#aurixa)" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M16.8 28.5h14.4M20.2 22h7.6" stroke="url(#aurixa)" stroke-width="2" stroke-linecap="round"/>
+  <ellipse cx="24" cy="24" rx="21" ry="8.5" stroke="#9b8cff" stroke-opacity=".45" transform="rotate(-28 24 24)"/>
+  <circle cx="41" cy="15" r="2.2" fill="#65d9ff"/>
+</svg>
