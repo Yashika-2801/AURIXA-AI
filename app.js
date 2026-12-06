@@ -11,7 +11,7 @@ const modules = [
     code: "01 / FUTURE",
     formTitle: "Frame your scenario",
     formHint: "Start with a decision, change, or possibility.",
-    notConnected: "WHAT IF? is not connected yet. No scenario analysis was generated; your draft was not sent or saved.",
+    notConnected: "WHAT IF? sends the scenario details you submit to Gemini through a secure Netlify Function for analysis. This frontend does not keep a history of submitted scenarios.",
     fields: `
       <div class="field">
         <label for="scenario">Scenario to explore <span class="optional">REQUIRED</span></label>
@@ -336,11 +336,11 @@ function renderFormPanel(module, fields) {
     <form class="workspace-panel tool-form" data-workspace-form="${module.id}" aria-labelledby="form-heading-${module.id}" novalidate>
       <div class="tool-panel-heading">
         <div><span class="tool-step">${module.code}</span><h2 id="form-heading-${module.id}">${module.formTitle}</h2><p>${module.formHint}</p></div>
-        <span class="local-tag">LOCAL DRAFT</span>
+        <span class="local-tag">${module.id === "what-if" ? "GEMINI AI" : "LOCAL DRAFT"}</span>
       </div>
       <div class="form-fields">${fields}</div>
       <div class="form-actions">
-        <p class="form-disclaimer">Frontend preview only. Generate does not send or save your input.</p>
+        <p class="form-disclaimer">${module.id === "what-if" ? "Submitting sends these scenario details to Gemini for analysis. Do not include sensitive personal information." : "Frontend preview only. Generate does not send or save your input."}</p>
         <button class="primary-button" type="submit">Generate ${icon("arrow")}</button>
       </div>
     </form>`;
@@ -357,16 +357,17 @@ function renderWorkspaceBody(module) {
       <div class="module-body impact-layout">
         ${form}
         <section class="workspace-panel impact-panel" aria-labelledby="impact-heading">
-          <div class="tool-panel-heading"><div><span class="tool-step">SCENARIO MAP</span><h2 id="impact-heading">Future impact</h2><p>Consider the space between a decision and its possible outcomes.</p></div><span class="waiting-tag"><span></span> AWAITING INPUT</span></div>
+          <div class="tool-panel-heading"><div><span class="tool-step">SCENARIO MAP</span><h2 id="impact-heading">Future impact</h2><p>Consider the space between a decision and its possible outcomes.</p></div><span class="waiting-tag" id="what-if-waiting-tag"><span></span> AWAITING INPUT</span></div>
           <div class="future-timeline" aria-label="A timeline for considering future impact">
             <div class="timeline-line"></div><div class="timeline-point point-now"><span>NOW</span><i></i></div><div class="timeline-point point-horizon"><span>HORIZON</span><i></i></div><div class="timeline-caption">Choose a horizon in your scenario</div>
           </div>
-          <div class="impact-grid">
+          <div class="impact-grid" id="what-if-empty-categories">
             <article class="impact-card impact-upside"><span class="impact-index">01</span><span class="impact-icon" aria-hidden="true">↗</span><h3>Potential upside</h3><p>No impact analysis yet</p></article>
             <article class="impact-card impact-tradeoff"><span class="impact-index">02</span><span class="impact-icon" aria-hidden="true">↔</span><h3>Trade-offs & risks</h3><p>No impact analysis yet</p></article>
             <article class="impact-card impact-signals"><span class="impact-index">03</span><span class="impact-icon" aria-hidden="true">◎</span><h3>Signals to watch</h3><p>No impact analysis yet</p></article>
           </div>
-          <p class="panel-footnote">These are analysis categories only. No forecast or outcome is generated in this preview.</p>
+          <p class="panel-footnote" id="what-if-panel-footnote">These are analysis categories only. No forecast or outcome is generated in this preview.</p>
+          <section class="what-if-generated-result" id="what-if-generated-result" aria-labelledby="what-if-result-title" hidden><span class="tool-step">GEMINI · AI-GENERATED ANALYSIS</span><h3 id="what-if-result-title">Scenario analysis</h3><p class="what-if-result-caveat">These are possible outcomes, not predictions or guarantees. Use your judgment and verify important assumptions.</p><pre id="what-if-result-text"></pre></section>
         </section>
       </div>`;
   }
@@ -491,6 +492,18 @@ function clearWorkspaceStatus() {
   status.hidden = true;
   status.classList.remove("is-error");
   app.querySelectorAll('[aria-invalid="true"]').forEach((field) => field.removeAttribute("aria-invalid"));
+  if (app.dataset.module === "what-if") {
+    const result = document.getElementById("what-if-generated-result");
+    if (result) result.hidden = true;
+    const resultText = document.getElementById("what-if-result-text");
+    if (resultText) resultText.textContent = "";
+    const categories = document.getElementById("what-if-empty-categories");
+    if (categories) categories.hidden = false;
+    const footnote = document.getElementById("what-if-panel-footnote");
+    if (footnote) footnote.textContent = "These are analysis categories only. No forecast or outcome is generated until you submit a scenario.";
+    const waitingTag = document.getElementById("what-if-waiting-tag");
+    if (waitingTag) waitingTag.innerHTML = "<span></span> AWAITING INPUT";
+  }
 }
 
 function handleImageSelection(event) {
@@ -550,7 +563,7 @@ function releaseImagePreview() {
   }
 }
 
-function handleWorkspaceSubmit(event, module) {
+async function handleWorkspaceSubmit(event, module) {
   event.preventDefault();
   const form = event.currentTarget;
   const status = document.getElementById("connection-status");
@@ -577,6 +590,10 @@ function handleWorkspaceSubmit(event, module) {
     }
   }
   if (!form.reportValidity()) return;
+  if (module.id === "what-if") {
+    await submitWhatIfAnalysis(form, status);
+    return;
+  }
   status.hidden = false;
   status.classList.remove("is-error");
   if (module.id === "pixel") {
@@ -585,6 +602,65 @@ function handleWorkspaceSubmit(event, module) {
     status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("info")}</span><span><strong>Thank you for sharing. No interpretation was generated.</strong><span>${module.notConnected} The selected feeling is your own check-in, not an AI assessment. Does this interpretation resonate with you? is a reflection prompt only; no interpretation is present.</span></span>`;
   } else {
     status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("info")}</span><span><strong>No analysis was run.</strong><span>${module.notConnected}</span></span>`;
+  }
+}
+
+async function submitWhatIfAnalysis(form, status) {
+  const submitButton = form.querySelector('button[type="submit"]');
+  const originalButton = submitButton.innerHTML;
+  const controls = [...form.elements];
+  const previousDisabledStates = controls.map((control) => control.disabled);
+  const payload = {
+    scenario: form.elements.namedItem("scenario").value.trim(),
+    horizon: form.elements.namedItem("horizon").value,
+    focus: form.elements.namedItem("focus").value,
+    factors: form.elements.namedItem("variables").value.trim()
+  };
+  const result = document.getElementById("what-if-generated-result");
+  const resultText = document.getElementById("what-if-result-text");
+  const emptyCategories = document.getElementById("what-if-empty-categories");
+  const footnote = document.getElementById("what-if-panel-footnote");
+  const waitingTag = document.getElementById("what-if-waiting-tag");
+  result.hidden = true;
+  resultText.textContent = "";
+  emptyCategories.hidden = false;
+  footnote.textContent = "These are analysis categories only. No forecast or outcome is generated until you submit a scenario.";
+  waitingTag.innerHTML = "<span></span> AWAITING INPUT";
+  status.hidden = false;
+  status.classList.remove("is-error");
+  status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("info")}</span><span><strong>Analyzing your scenario</strong><span>Sending your inputs securely to Gemini. This may take a few seconds.</span></span>`;
+  controls.forEach((control) => { control.disabled = true; });
+  form.setAttribute("aria-busy", "true");
+  submitButton.setAttribute("aria-busy", "true");
+  submitButton.textContent = "Analyzing scenario…";
+  try {
+    const response = await fetch("/.netlify/functions/what-if", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(35000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "The analysis could not be completed. Please try again.");
+    if (typeof data.analysis !== "string" || !data.analysis.trim()) throw new Error("Gemini returned no analysis. Please try again.");
+    if (!form.isConnected) return;
+    resultText.textContent = data.analysis.trim();
+    result.hidden = false;
+    emptyCategories.hidden = true;
+    footnote.textContent = "Gemini generated this scenario analysis. It describes possibilities, not a certain forecast.";
+    waitingTag.innerHTML = "<span></span> ANALYSIS READY";
+    status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("sparkle")}</span><span><strong>Scenario analysis ready</strong><span>Gemini generated an analysis from the details you provided.</span></span>`;
+  } catch (error) {
+    if (!form.isConnected) return;
+    status.classList.add("is-error");
+    status.textContent = error.name === "TimeoutError" || error.name === "AbortError"
+      ? "The analysis timed out. Please try again."
+      : error.message || "The analysis could not be completed. Please try again.";
+  } finally {
+    controls.forEach((control, index) => { control.disabled = previousDisabledStates[index]; });
+    form.removeAttribute("aria-busy");
+    submitButton.removeAttribute("aria-busy");
+    submitButton.innerHTML = originalButton;
   }
 }
 
