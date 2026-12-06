@@ -605,7 +605,7 @@ async function handleWorkspaceSubmit(event, module) {
   }
 }
 
-async function readWhatIfEventStream(response, onText) {
+async function readWhatIfEventStream(response, onText, onStatus = () => {}) {
   if (!response.body) throw new Error("The analysis stream was unavailable. Please try again.");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -627,6 +627,8 @@ async function readWhatIfEventStream(response, onText) {
     if (eventName === "token" && typeof data.text === "string") {
       analysis += data.text;
       onText(data.text);
+    } else if (eventName === "status" && typeof data.message === "string") {
+      onStatus(data.message);
     } else if (eventName === "error") {
       throw new Error(typeof data.error === "string" && data.error.trim() ? data.error : "The analysis stream was interrupted. Please try again.");
     } else if (eventName === "done") {
@@ -683,7 +685,7 @@ async function submitWhatIfAnalysis(form, status) {
   waitingTag.innerHTML = "<span></span> AWAITING INPUT";
   status.hidden = false;
   status.classList.remove("is-error");
-  status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("info")}</span><span><strong>Analyzing your scenario</strong><span>Sending your inputs securely to Gemini. This may take a few seconds.</span></span>`;
+  status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("info")}</span><span><strong>Analyzing your scenario</strong><span>Opening a response stream; generated text will appear as soon as Gemini starts.</span></span>`;
   controls.forEach((control) => { control.disabled = true; });
   form.setAttribute("aria-busy", "true");
   submitButton.setAttribute("aria-busy", "true");
@@ -713,6 +715,9 @@ async function submitWhatIfAnalysis(form, status) {
           waitingTag.innerHTML = "<span></span> ANALYSIS STREAMING";
         }
         resultText.textContent += chunk;
+      }, (message) => {
+        const detail = status.querySelector("span span");
+        if (detail) detail.textContent = message;
       });
     } else {
       const data = await response.json().catch(() => null);
