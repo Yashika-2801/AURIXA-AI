@@ -120,11 +120,12 @@ function readGeminiEvent(frame) {
   if (chunk?.error) return { error: true };
   if (chunk?.promptFeedback?.blockReason) return { blocked: true };
 
-  const parts = chunk?.candidates?.[0]?.content?.parts;
+  const candidate = chunk?.candidates?.[0];
+  const parts = candidate?.content?.parts;
   const text = Array.isArray(parts)
     ? parts.filter((part) => !part?.thought).map((part) => typeof part?.text === "string" ? part.text : "").join("")
     : "";
-  return { text };
+  return { text, finishReason: candidate?.finishReason || "" };
 }
 
 function createClientStream({ apiKey, requestBody, submittedValues, startedAt }) {
@@ -156,6 +157,18 @@ function createClientStream({ apiKey, requestBody, submittedValues, startedAt })
     if (event.text) {
       outputCharacters += event.text.length;
       controllerRef.enqueue(encoder.encode(streamEvent("token", { text: event.text })));
+    }
+    if (event.finishReason && event.finishReason !== "FINISH_REASON_UNSPECIFIED") {
+      if (["STOP", "MAX_TOKENS"].includes(event.finishReason) && outputCharacters > 0) {
+        console.info("[what-if] Gemini generation finished", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, finishReason: event.finishReason, model: MODEL }));
+        closeWithEvent("done", { finishReason: event.finishReason });
+      } else {
+        console.warn("[what-if] Gemini generation stopped without a complete analysis", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, finishReason: event.finishReason, model: MODEL }));
+        closeWithEvent("error", { error: outputCharacters > 0
+          ? "Gemini stopped before completing the analysis. Any partial text is incomplete; please try again."
+          : "Gemini did not return an analysis. Please revise the scenario and try again." });
+      }
+      return false;
     }
     if (event.error || event.blocked || event.invalid) {
       closeWithEvent("error", {
@@ -257,7 +270,9 @@ function createClientStream({ apiKey, requestBody, submittedValues, startedAt })
           ? phase === "waiting_for_headers"
             ? "Gemini did not begin the response stream within 30 seconds. Please try again."
             : "Gemini timed out while generating. Any partial text is incomplete; please try again."
-          : "Gemini could not be reached. Please try again shortly."
+          : phase === "reading_provider_stream"
+            ? "Gemini's response stream was interrupted. Any partial text is incomplete; please try again."
+            : "Gemini could not be reached. Please try again shortly."
       });
     } finally {
       if (closed) clearTimeout(timeoutId);
