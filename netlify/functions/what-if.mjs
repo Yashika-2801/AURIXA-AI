@@ -5,6 +5,13 @@ const MAX_BODY_BYTES = 8 * 1024;
 const MAX_SCENARIO_LENGTH = 1600;
 const MAX_FACTORS_LENGTH = 180;
 const MAX_OUTPUT_TOKENS = 420;
+const KNOWN_FINISH_REASONS = new Set([
+  "STOP", "MAX_TOKENS", "SAFETY", "RECITATION", "LANGUAGE", "OTHER", "BLOCKLIST",
+  "PROHIBITED_CONTENT", "SPII", "MALFORMED_FUNCTION_CALL", "IMAGE_SAFETY",
+  "IMAGE_PROHIBITED_CONTENT", "IMAGE_OTHER", "NO_IMAGE", "IMAGE_RECITATION",
+  "UNEXPECTED_TOOL_CALL", "TOO_MANY_TOOL_CALLS", "MISSING_THOUGHT_SIGNATURE",
+  "CONTINUATION", "ESCALATION", "PUP_LIMITED_DISABLED", "MALFORMED_RESPONSE"
+]);
 const ALLOWED_HORIZONS = new Set([
   "Near term · 1–2 years",
   "Mid term · 3–5 years",
@@ -125,7 +132,7 @@ function readGeminiEvent(frame) {
   const text = Array.isArray(parts)
     ? parts.filter((part) => !part?.thought).map((part) => typeof part?.text === "string" ? part.text : "").join("")
     : "";
-  return { text, finishReason: candidate?.finishReason || "" };
+  return { text, finishReason: candidate?.finishReason || candidate?.finish_reason || "" };
 }
 
 function createClientStream({ apiKey, requestBody, submittedValues, startedAt }) {
@@ -144,26 +151,39 @@ function createClientStream({ apiKey, requestBody, submittedValues, startedAt })
     if (closed) return;
     closed = true;
     clearTimeout(timeoutId);
+    let eventEnqueued = false;
     try {
       controllerRef.enqueue(encoder.encode(streamEvent(name, value)));
+      eventEnqueued = true;
       controllerRef.close();
     } catch {
       // The client may have disconnected while the provider stream was ending.
     }
+    console.info("[what-if] Client stream terminated", JSON.stringify({ event: name, eventEnqueued, httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters }));
   };
 
   const processGeminiFrame = (frame) => {
     const event = readGeminiEvent(frame);
-    if (event.text) {
+    if (event.invalid) {
+      console.warn("[what-if] Gemini SSE frame could not be parsed", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, frameCharacters: frame.length, outputCharacters }));
+    }
+    const finishReason = event.finishReason
+      ? KNOWN_FINISH_REASONS.has(event.finishReason) ? event.finishReason : "UNRECOGNIZED"
+      : "";
+    if (event.text || finishReason) {
       outputCharacters += event.text.length;
-      controllerRef.enqueue(encoder.encode(streamEvent("token", { text: event.text })));
+      controllerRef.enqueue(encoder.encode(streamEvent("token", {
+        text: event.text || "",
+        ...(finishReason ? { finishReason } : {})
+      })));
     }
     if (event.finishReason && event.finishReason !== "FINISH_REASON_UNSPECIFIED") {
+      console.info("[what-if] Gemini finish reason received", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, finishReason, outputCharacters }));
       if (["STOP", "MAX_TOKENS"].includes(event.finishReason) && outputCharacters > 0) {
-        console.info("[what-if] Gemini generation finished", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, finishReason: event.finishReason, model: MODEL }));
-        closeWithEvent("done", { finishReason: event.finishReason });
+        console.info("[what-if] Gemini generation finished", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, finishReason, model: MODEL }));
+        closeWithEvent("done", { finishReason });
       } else {
-        console.warn("[what-if] Gemini generation stopped without a complete analysis", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, finishReason: event.finishReason, model: MODEL }));
+        console.warn("[what-if] Gemini generation stopped without a complete analysis", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, finishReason, model: MODEL }));
         closeWithEvent("error", { error: outputCharacters > 0
           ? "Gemini stopped before completing the analysis. Any partial text is incomplete; please try again."
           : "Gemini did not return an analysis. Please revise the scenario and try again." });
@@ -201,6 +221,7 @@ function createClientStream({ apiKey, requestBody, submittedValues, startedAt })
         signal: abortController.signal
       });
       upstreamStatus = upstream.status;
+      console.info("[what-if] Gemini response headers received", JSON.stringify({ httpStatus: upstreamStatus, contentType: upstream.headers.get("content-type") || "unknown", elapsedMs: Date.now() - startedAt, model: MODEL }));
       if (closed) {
         try { await upstream.body?.cancel(); } catch {}
         return;
@@ -233,6 +254,7 @@ function createClientStream({ apiKey, requestBody, submittedValues, startedAt })
         if (closed) return;
         if (done) {
           buffer += decoder.decode();
+          console.info("[what-if] Gemini upstream stream ended", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, trailingFrameCharacters: buffer.length }));
           if (buffer.trim() && !processGeminiFrame(buffer)) return;
           if (closed) return;
           if (outputCharacters > 0) {
@@ -296,12 +318,14 @@ function createClientStream({ apiKey, requestBody, submittedValues, startedAt })
             : "Gemini timed out while generating. Any partial text is incomplete; please try again."
         });
       }, STREAM_TIMEOUT_MS);
+      // Do not await this promise here: the function must return the SSE Response while Gemini is still starting.
       void runProviderRequest();
     },
     async cancel() {
       closed = true;
       clearTimeout(timeoutId);
       abortController.abort();
+      console.info("[what-if] Client cancelled stream", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, phase }));
       try { await upstreamReader?.cancel(); } catch {}
     }
   }, { highWaterMark: 1 });
