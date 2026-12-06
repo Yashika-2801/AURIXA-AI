@@ -71,31 +71,31 @@ function safeProviderError(rawBody, httpStatus, apiKey, submittedValues, elapsed
   return { providerStatus, providerMessage };
 }
 
-function safeProviderResponse(httpStatus, providerError) {
+function safeProviderMessage(httpStatus, providerError) {
   const detail = `${providerError.providerStatus} ${providerError.providerMessage}`.toLowerCase();
   const invalidKey = httpStatus === 401
     || /api[_ ]key.{0,30}(invalid|not valid|rejected|expired)/i.test(detail)
     || /api_key_invalid/i.test(providerError.providerStatus);
 
   if (invalidKey) {
-    return json({ error: "Gemini rejected the server API key. Verify that GEMINI_API_KEY is valid, active, and allowed to use the Gemini API." }, 502);
+    return "Gemini rejected the server API key. Verify that GEMINI_API_KEY is valid, active, and allowed to use the Gemini API.";
   }
   if (httpStatus === 403) {
-    return json({ error: "Gemini denied access. Check that the Gemini API is enabled and the key's restrictions allow this request." }, 502);
+    return "Gemini denied access. Check that the Gemini API is enabled and the key's restrictions allow this request.";
   }
   if (httpStatus === 429 || /resource_exhausted|quota|rate.?limit/i.test(detail)) {
-    return json({ error: "The Gemini quota or rate limit has been reached. Check the project's quota and billing, then try again later." }, 429);
+    return "The Gemini quota or rate limit has been reached. Check the project's quota and billing, then try again later.";
   }
   if (httpStatus === 404 || /model.{0,50}(not found|not available|unsupported|does not support)/i.test(detail)) {
-    return json({ error: `The Gemini model ${MODEL} was not found or is unavailable to this key. Check model access and streaming support.` }, 502);
+    return `The Gemini model ${MODEL} was not found or is unavailable to this key. Check model access and streaming support.`;
   }
   if (httpStatus === 400) {
-    return json({ error: "Gemini rejected the generation request (HTTP 400). Check the model and request format; review the Netlify logs for the redacted provider detail." }, 502);
+    return "Gemini rejected the generation request (HTTP 400). Check the model and request format; review the Netlify logs for the redacted provider detail.";
   }
   if (httpStatus >= 500) {
-    return json({ error: `Gemini is experiencing a provider outage (HTTP ${httpStatus}). Please try again shortly.` }, 503);
+    return `Gemini is experiencing a provider outage (HTTP ${httpStatus}). Please try again shortly.`;
   }
-  return json({ error: `Gemini returned an unexpected error (HTTP ${httpStatus}). Review the Netlify logs for the redacted provider detail.` }, 502);
+  return `Gemini returned an unexpected error (HTTP ${httpStatus}). Review the Netlify logs for the redacted provider detail.`;
 }
 
 function streamEvent(name, value = {}) {
@@ -127,34 +127,38 @@ function readGeminiEvent(frame) {
   return { text };
 }
 
-function createClientStream(upstream, timeoutId, wasTimedOut, startedAt) {
-  const upstreamReader = upstream.body.getReader();
-  const decoder = new TextDecoder();
+function createClientStream({ apiKey, requestBody, submittedValues, startedAt }) {
   const encoder = new TextEncoder();
-  let buffer = "";
+  const abortController = new AbortController();
+  let timeoutId;
+  let upstreamReader;
+  let upstreamStatus = null;
+  let phase = "waiting_for_headers";
   let outputCharacters = 0;
   let closed = false;
+  let timedOut = false;
+  let controllerRef;
 
-  const closeWithEvent = (controller, name, value) => {
+  const closeWithEvent = (name, value = {}) => {
     if (closed) return;
+    closed = true;
+    clearTimeout(timeoutId);
     try {
-      controller.enqueue(encoder.encode(streamEvent(name, value)));
-      controller.close();
+      controllerRef.enqueue(encoder.encode(streamEvent(name, value)));
+      controllerRef.close();
     } catch {
       // The client may have disconnected while the provider stream was ending.
     }
-    closed = true;
-    clearTimeout(timeoutId);
   };
 
-  const processFrame = (frame, controller) => {
+  const processGeminiFrame = (frame) => {
     const event = readGeminiEvent(frame);
     if (event.text) {
       outputCharacters += event.text.length;
-      controller.enqueue(encoder.encode(streamEvent("token", { text: event.text })));
+      controllerRef.enqueue(encoder.encode(streamEvent("token", { text: event.text })));
     }
     if (event.error || event.blocked || event.invalid) {
-      closeWithEvent(controller, "error", {
+      closeWithEvent("error", {
         error: event.blocked
           ? "Gemini could not generate an analysis for this scenario. Please revise it and try again."
           : "The Gemini response stream could not be completed. Please try again."
@@ -162,67 +166,130 @@ function createClientStream(upstream, timeoutId, wasTimedOut, startedAt) {
       return false;
     }
     if (event.done) {
-      console.info("[what-if] Gemini stream completed", JSON.stringify({ httpStatus: upstream.status, elapsedMs: Date.now() - startedAt, outputCharacters, model: MODEL }));
-      closeWithEvent(controller, "done", {});
+      console.info("[what-if] Gemini stream completed", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, model: MODEL }));
+      closeWithEvent("done");
       return false;
     }
-    return event.done !== true;
+    return true;
+  };
+
+  const runProviderRequest = async () => {
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      const upstream = await fetch(GEMINI_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "text/event-stream",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify(requestBody),
+        signal: abortController.signal
+      });
+      upstreamStatus = upstream.status;
+      if (closed) {
+        try { await upstream.body?.cancel(); } catch {}
+        return;
+      }
+
+      if (!upstream.ok) {
+        phase = "reading_provider_error";
+        let providerBody = "";
+        try { providerBody = await upstream.text(); }
+        catch {
+          if (closed) return;
+          console.error("[what-if] Could not read Gemini error response", JSON.stringify({ httpStatus: upstream.status, elapsedMs: Date.now() - startedAt }));
+        }
+        if (closed) return;
+        const providerError = safeProviderError(providerBody, upstream.status, apiKey, submittedValues, Date.now() - startedAt);
+        closeWithEvent("error", { error: safeProviderMessage(upstream.status, providerError) });
+        return;
+      }
+
+      if (!upstream.body) {
+        console.error("[what-if] Gemini returned no stream body", JSON.stringify({ httpStatus: upstream.status, elapsedMs: Date.now() - startedAt }));
+        closeWithEvent("error", { error: "Gemini accepted the request but did not provide a response stream. Please try again." });
+        return;
+      }
+
+      phase = "reading_provider_stream";
+      upstreamReader = upstream.body.getReader();
+      while (!closed) {
+        const { value, done } = await upstreamReader.read();
+        if (closed) return;
+        if (done) {
+          buffer += decoder.decode();
+          if (buffer.trim() && !processGeminiFrame(buffer)) return;
+          if (closed) return;
+          if (outputCharacters > 0) {
+            console.info("[what-if] Gemini stream completed", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt, outputCharacters, model: MODEL }));
+            closeWithEvent("done");
+          } else {
+            console.warn("[what-if] Gemini stream ended without text", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs: Date.now() - startedAt }));
+            closeWithEvent("error", { error: "Gemini did not return an analysis. Please revise the scenario and try again." });
+          }
+          return;
+        }
+
+        buffer += decoder.decode(value, { stream: true });
+        while (true) {
+          const separator = buffer.search(/\r?\n\r?\n/);
+          if (separator < 0) break;
+          const delimiter = buffer.slice(separator).match(/^\r?\n\r?\n/)[0];
+          const frame = buffer.slice(0, separator);
+          buffer = buffer.slice(separator + delimiter.length);
+          if (!processGeminiFrame(frame)) {
+            try { await upstreamReader.cancel(); } catch {}
+            return;
+          }
+          if (closed) return;
+        }
+      }
+    } catch (error) {
+      if (closed) return;
+      const elapsedMs = Date.now() - startedAt;
+      const errorName = String(error?.name || "Error").slice(0, 80);
+      const isTimeout = timedOut || errorName === "TimeoutError" || errorName === "AbortError";
+      console.warn("[what-if] Gemini stream request failed", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs, timeoutMs: STREAM_TIMEOUT_MS, timedOut: isTimeout, phase, errorName, model: MODEL }));
+      closeWithEvent("error", {
+        error: isTimeout
+          ? phase === "waiting_for_headers"
+            ? "Gemini did not begin the response stream within 30 seconds. Please try again."
+            : "Gemini timed out while generating. Any partial text is incomplete; please try again."
+          : "Gemini could not be reached. Please try again shortly."
+      });
+    } finally {
+      if (closed) clearTimeout(timeoutId);
+    }
   };
 
   return new ReadableStream({
-    async pull(controller) {
-      try {
-        while (!closed) {
-          const { value, done } = await upstreamReader.read();
-          if (done) {
-            buffer += decoder.decode();
-            if (buffer.trim()) processFrame(buffer, controller);
-            if (closed) return;
-            if (outputCharacters > 0) {
-              console.info("[what-if] Gemini stream completed", JSON.stringify({ httpStatus: upstream.status, elapsedMs: Date.now() - startedAt, outputCharacters, model: MODEL }));
-              closeWithEvent(controller, "done", {});
-            } else {
-              console.warn("[what-if] Gemini stream ended without text", JSON.stringify({ httpStatus: upstream.status, elapsedMs: Date.now() - startedAt }));
-              closeWithEvent(controller, "error", { error: "Gemini did not return an analysis. Please revise the scenario and try again." });
-            }
-            return;
-          }
-
-          buffer += decoder.decode(value, { stream: true });
-          let shouldReturn = false;
-          while (true) {
-            const separator = buffer.search(/\r?\n\r?\n/);
-            if (separator < 0) break;
-            const delimiter = buffer.slice(separator).match(/^\r?\n\r?\n/)[0];
-            const frame = buffer.slice(0, separator);
-            buffer = buffer.slice(separator + delimiter.length);
-            if (!processFrame(frame, controller)) {
-              try { await upstreamReader.cancel(); } catch {}
-              return;
-            }
-            if (outputCharacters > 0) shouldReturn = true;
-          }
-          if (shouldReturn) return;
-        }
-      } catch (error) {
+    start(controller) {
+      controllerRef = controller;
+      // Send an SSE frame before waiting for Gemini's response headers.
+      controller.enqueue(encoder.encode(streamEvent("status", { message: "Waiting for Gemini to begin the response stream." })));
+      timeoutId = setTimeout(() => {
         if (closed) return;
+        timedOut = true;
         const elapsedMs = Date.now() - startedAt;
-        const errorName = String(error?.name || "Error").slice(0, 80);
-        const timedOut = wasTimedOut() || errorName === "TimeoutError" || errorName === "AbortError";
-        console.warn("[what-if] Gemini stream interrupted", JSON.stringify({ httpStatus: upstream.status, elapsedMs, timedOut, errorName }));
-        closeWithEvent(controller, "error", {
-          error: timedOut
-            ? "Gemini took too long to finish. Any partial text is incomplete; please try again."
-            : "The Gemini stream was interrupted. Please try again."
+        console.warn("[what-if] Gemini stream timed out", JSON.stringify({ httpStatus: upstreamStatus, elapsedMs, timeoutMs: STREAM_TIMEOUT_MS, phase, model: MODEL }));
+        abortController.abort();
+        closeWithEvent("error", {
+          error: phase === "waiting_for_headers"
+            ? "Gemini did not begin the response stream within 30 seconds. Please try again."
+            : "Gemini timed out while generating. Any partial text is incomplete; please try again."
         });
-      }
+      }, STREAM_TIMEOUT_MS);
+      void runProviderRequest();
     },
     async cancel() {
       closed = true;
       clearTimeout(timeoutId);
-      try { await upstreamReader.cancel(); } catch {}
+      abortController.abort();
+      try { await upstreamReader?.cancel(); } catch {}
     }
-  });
+  }, { highWaterMark: 1 });
 }
 
 export default async function whatIf(request) {
@@ -289,56 +356,12 @@ async function handleWhatIf(request) {
     generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS }
   };
 
-  const startedAt = Date.now();
-  const abortController = new AbortController();
-  let timedOut = false;
-  const timeoutId = setTimeout(() => {
-    timedOut = true;
-    abortController.abort();
-  }, STREAM_TIMEOUT_MS);
-
-  let upstream;
-  try {
-    upstream = await fetch(GEMINI_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Accept": "text/event-stream",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify(requestBody),
-      signal: abortController.signal
-    });
-  } catch (error) {
-    clearTimeout(timeoutId);
-    const elapsedMs = Date.now() - startedAt;
-    const errorName = String(error?.name || "Error").slice(0, 80);
-    const isTimeout = timedOut || errorName === "TimeoutError" || errorName === "AbortError";
-    console.warn("[what-if] Gemini stream request failed", JSON.stringify({ elapsedMs, timeoutMs: STREAM_TIMEOUT_MS, timedOut: isTimeout, errorName, model: MODEL }));
-    return json({ error: isTimeout
-      ? "Gemini did not start streaming before the request timeout. Please try again."
-      : "Gemini could not be reached. Please try again shortly." }, isTimeout ? 504 : 502);
-  }
-
-  if (!upstream.ok) {
-    clearTimeout(timeoutId);
-    let providerBody = "";
-    try { providerBody = await upstream.text(); }
-    catch {
-      console.error("[what-if] Could not read Gemini error response", JSON.stringify({ httpStatus: upstream.status, elapsedMs: Date.now() - startedAt }));
-    }
-    const providerError = safeProviderError(providerBody, upstream.status, apiKey, [scenario, input.horizon, input.focus, factors], Date.now() - startedAt);
-    return safeProviderResponse(upstream.status, providerError);
-  }
-
-  if (!upstream.body) {
-    clearTimeout(timeoutId);
-    console.error("[what-if] Gemini returned no stream body", JSON.stringify({ httpStatus: upstream.status, elapsedMs: Date.now() - startedAt }));
-    return json({ error: "Gemini accepted the request but did not provide a response stream. Please try again." }, 502);
-  }
-
-  const body = createClientStream(upstream, timeoutId, () => timedOut, startedAt);
-  return new Response(body, {
+  return new Response(createClientStream({
+    apiKey,
+    requestBody,
+    submittedValues: [scenario, input.horizon, input.focus, factors],
+    startedAt: Date.now()
+  }), {
     status: 200,
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
