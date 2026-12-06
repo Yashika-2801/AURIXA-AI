@@ -640,9 +640,12 @@ async function submitWhatIfAnalysis(form, status) {
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(35000)
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "The analysis could not be completed. Please try again.");
-    if (typeof data.analysis !== "string" || !data.analysis.trim()) throw new Error("Gemini returned no analysis. Please try again.");
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const safeServerError = typeof data?.error === "string" ? data.error.trim() : "";
+      throw new Error(safeServerError || `The analysis service returned an unexpected response (HTTP ${response.status}). Check the Netlify Function deployment and try again.`);
+    }
+    if (!data || typeof data.analysis !== "string" || !data.analysis.trim()) throw new Error("Gemini returned no analysis. Please try again.");
     if (!form.isConnected) return;
     resultText.textContent = data.analysis.trim();
     result.hidden = false;
@@ -655,7 +658,9 @@ async function submitWhatIfAnalysis(form, status) {
     status.classList.add("is-error");
     status.textContent = error.name === "TimeoutError" || error.name === "AbortError"
       ? "The analysis timed out. Please try again."
-      : error.message || "The analysis could not be completed. Please try again.";
+      : error instanceof TypeError
+        ? "Could not reach the scenario analysis service. Check the connection and confirm the Netlify Function is deployed."
+        : error.message || "The analysis could not be completed. Please try again.";
   } finally {
     controls.forEach((control, index) => { control.disabled = previousDisabledStates[index]; });
     form.removeAttribute("aria-busy");
