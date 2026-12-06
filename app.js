@@ -605,6 +605,61 @@ async function handleWorkspaceSubmit(event, module) {
   }
 }
 
+async function readWhatIfEventStream(response, onText) {
+  if (!response.body) throw new Error("The analysis stream was unavailable. Please try again.");
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let analysis = "";
+  let completed = false;
+
+  const consumeFrame = (frame) => {
+    let eventName = "message";
+    const dataLines = [];
+    for (const line of frame.split(/\r?\n/)) {
+      if (line.startsWith("event:")) eventName = line.slice(6).trim();
+      else if (line.startsWith("data:")) dataLines.push(line.slice(5).replace(/^ /, ""));
+    }
+    if (!dataLines.length) return;
+    let data;
+    try { data = JSON.parse(dataLines.join("\n")); }
+    catch { throw new Error("The analysis stream returned an unreadable update. Please try again."); }
+    if (eventName === "token" && typeof data.text === "string") {
+      analysis += data.text;
+      onText(data.text);
+    } else if (eventName === "error") {
+      throw new Error(typeof data.error === "string" && data.error.trim() ? data.error : "The analysis stream was interrupted. Please try again.");
+    } else if (eventName === "done") {
+      completed = true;
+    }
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() || "";
+      for (const frame of frames) if (frame.trim()) consumeFrame(frame);
+      if (done) {
+        if (buffer.trim()) consumeFrame(buffer);
+        break;
+      }
+    }
+  } catch (error) {
+    try { await reader.cancel(); } catch {}
+    if (error instanceof TypeError) throw new Error("The analysis stream was interrupted. Any partial text is incomplete; please try again.");
+    throw error;
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+
+  if (!completed || !analysis.trim()) {
+    throw new Error("The analysis stream ended before a complete result arrived. Any partial text is incomplete; please try again.");
+  }
+  return analysis;
+}
+
 async function submitWhatIfAnalysis(form, status) {
   const submitButton = form.querySelector('button[type="submit"]');
   const originalButton = submitButton.innerHTML;
@@ -640,14 +695,33 @@ async function submitWhatIfAnalysis(form, status) {
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(35000)
     });
-    const data = await response.json().catch(() => null);
     if (!response.ok) {
+      const data = await response.json().catch(() => null);
       const safeServerError = typeof data?.error === "string" ? data.error.trim() : "";
       throw new Error(safeServerError || `The analysis service returned an unexpected response (HTTP ${response.status}). Check the Netlify Function deployment and try again.`);
     }
-    if (!data || typeof data.analysis !== "string" || !data.analysis.trim()) throw new Error("Gemini returned no analysis. Please try again.");
+    let analysis;
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("text/event-stream")) {
+      let receivedText = false;
+      analysis = await readWhatIfEventStream(response, (chunk) => {
+        if (!receivedText) {
+          receivedText = true;
+          result.hidden = false;
+          emptyCategories.hidden = true;
+          footnote.textContent = "Gemini is streaming a concise scenario analysis. Treat it as possibilities, not a forecast.";
+          waitingTag.innerHTML = "<span></span> ANALYSIS STREAMING";
+        }
+        resultText.textContent += chunk;
+      });
+    } else {
+      const data = await response.json().catch(() => null);
+      if (!data || typeof data.analysis !== "string" || !data.analysis.trim()) throw new Error("Gemini returned no analysis. Please try again.");
+      analysis = data.analysis;
+    }
+    if (!analysis || !analysis.trim()) throw new Error("Gemini returned no analysis. Please try again.");
     if (!form.isConnected) return;
-    resultText.textContent = data.analysis.trim();
+    resultText.textContent = analysis.trim();
     result.hidden = false;
     emptyCategories.hidden = true;
     footnote.textContent = "Gemini generated this scenario analysis. It describes possibilities, not a certain forecast.";
@@ -656,6 +730,10 @@ async function submitWhatIfAnalysis(form, status) {
   } catch (error) {
     if (!form.isConnected) return;
     status.classList.add("is-error");
+    if (resultText.textContent.trim()) {
+      waitingTag.innerHTML = "<span></span> PARTIAL RESPONSE";
+      footnote.textContent = "This streamed result did not complete. The visible text is incomplete and should not be treated as a full analysis.";
+    }
     status.textContent = error.name === "TimeoutError" || error.name === "AbortError"
       ? "The analysis timed out. Please try again."
       : error instanceof TypeError
