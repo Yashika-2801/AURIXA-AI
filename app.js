@@ -612,6 +612,8 @@ async function readWhatIfEventStream(response, onText, onStatus = () => {}) {
   let buffer = "";
   let analysis = "";
   let completed = false;
+  let finishReason = "";
+  let tokenChunks = 0;
 
   const consumeFrame = (frame) => {
     let eventName = "message";
@@ -625,14 +627,23 @@ async function readWhatIfEventStream(response, onText, onStatus = () => {}) {
     try { data = JSON.parse(dataLines.join("\n")); }
     catch { throw new Error("The analysis stream returned an unreadable update. Please try again."); }
     if (eventName === "token" && typeof data.text === "string") {
-      analysis += data.text;
-      onText(data.text);
+      if (data.text) {
+        analysis += data.text;
+        tokenChunks += 1;
+        onText(data.text);
+      }
+      if (["STOP", "MAX_TOKENS"].includes(data.finishReason)) {
+        finishReason = data.finishReason;
+        completed = true;
+        console.info("[what-if] Browser observed Gemini completion marker", JSON.stringify({ finishReason, tokenChunks, receivedCharacters: analysis.length }));
+      }
     } else if (eventName === "status" && typeof data.message === "string") {
       onStatus(data.message);
     } else if (eventName === "error") {
       throw new Error(typeof data.error === "string" && data.error.trim() ? data.error : "The analysis stream was interrupted. Please try again.");
     } else if (eventName === "done") {
       completed = true;
+      console.info("[what-if] Browser observed proxy done event", JSON.stringify({ finishReason: data.finishReason || finishReason || null, tokenChunks, receivedCharacters: analysis.length }));
     }
   };
 
@@ -650,6 +661,8 @@ async function readWhatIfEventStream(response, onText, onStatus = () => {}) {
     }
   } catch (error) {
     try { await reader.cancel(); } catch {}
+    console.warn("[what-if] Browser SSE reader failed", JSON.stringify({ completed, finishReason: finishReason || null, tokenChunks, receivedCharacters: analysis.length, errorName: String(error?.name || "Error").slice(0, 80) }));
+    if (completed && analysis.trim()) return analysis;
     if (error instanceof TypeError) throw new Error("The analysis stream was interrupted. Any partial text is incomplete; please try again.");
     throw error;
   } finally {
@@ -657,6 +670,7 @@ async function readWhatIfEventStream(response, onText, onStatus = () => {}) {
   }
 
   if (!completed || !analysis.trim()) {
+    console.warn("[what-if] Browser SSE ended without a completion marker", JSON.stringify({ completed, finishReason: finishReason || null, tokenChunks, receivedCharacters: analysis.length }));
     throw new Error("The analysis stream ended before a complete result arrived. Any partial text is incomplete; please try again.");
   }
   return analysis;
@@ -700,7 +714,10 @@ async function submitWhatIfAnalysis(form, status) {
     if (!response.ok) {
       const data = await response.json().catch(() => null);
       const safeServerError = typeof data?.error === "string" ? data.error.trim() : "";
-      throw new Error(safeServerError || `The analysis service returned an unexpected response (HTTP ${response.status}). Check the Netlify Function deployment and try again.`);
+      const responseError = response.status === 504
+        ? "The function gateway timed out before its response stream reached the browser (HTTP 504). Confirm Netlify deployed the streaming function that returns SSE before awaiting Gemini; increasing the browser timeout will not fix this."
+        : `The analysis service returned an unexpected response (HTTP ${response.status}). Check the Netlify Function deployment and try again.`;
+      throw new Error(safeServerError || responseError);
     }
     let analysis;
     const contentType = response.headers.get("content-type") || "";
@@ -922,3 +939,4 @@ document.querySelector("[data-sidebar-close]").addEventListener("click", closeSi
 window.addEventListener("hashchange", renderRoute);
 if (!window.location.hash) window.history.replaceState(null, "", "#/home");
 renderRoute();
+
