@@ -1,34 +1,31 @@
-# AURIXA AI — Intelligence Without Limits
+# AURIXA AI — Hackathon-ready source
 
-A no-framework, static frontend built with HTML, CSS, and vanilla JavaScript. AURIXA AI brings six focused workspaces together: WHAT IF? (future scenarios), PIXEL (local image preview), MINDMATE (study formats), GREENMIND (sustainability reflection), EMOTION LENS (supportive language reflection), and FUTURE CV (career discovery).
+AURIXA AI is a static HTML/CSS/JavaScript site with six workspaces. Gemini requests run through Netlify Functions; the API key must remain in Netlify environment variables and is never placed in browser code.
 
-This is a frontend-only preview. It has no authentication, persistent profiles, AI services, storage, or backend. No submitted text is sent or saved by the current application, and module outputs remain empty until real services are connected.
+## Gemini endpoints
 
-## Run locally
+- `/.netlify/functions/what-if` preserves WHAT IF?'s server-sent-event streaming implementation.
+- `/.netlify/functions/aurixa-ai` serves PIXEL (image + question), MINDMATE, GREENMIND, EMOTION LENS, and FUTURE CV. PIXEL validates MIME type, file signature, base64, and the 4 MB image limit before forwarding the image to Gemini.
 
-Open `index.html` in a modern browser or serve the project directory with a static web server:
+The functions read `GEMINI_API_KEY` from the Netlify runtime environment. `GEMINI_MODEL` is an optional server-side override; the default is `gemini-4-hydrogen`. Submitted content is sent to Gemini for processing and is not stored by this frontend. Users should avoid sensitive information and identifying images. Account/profile screens remain previews; authentication and profile persistence are not configured.
+
+## Run the regression tests
+
+Requires Node.js 18 or later. From the project root:
 
 ```sh
-python3 -m http.server 3000
+node --test tests/aurixa-ai.test.mjs tests/test-stream.mjs
 ```
 
-Then visit `http://localhost:3000`. There are no dependencies or install/build step needed for local preview.
+The tests use mocked provider responses; they verify validation, server-side secret use, safe error handling, image analysis payloads, and WHAT IF? streaming behavior. They do not make billable Gemini requests.
 
-## Structure
+## Netlify setup and publishing
 
-- `index.html` — AURIXA page shell, navigation, metadata, CSS and JS references.
-- `styles.css` — responsive visual system, brand components, and distinct module themes.
-- `app.js` — module definitions, hash-based navigation, workspace layouts, local validation and honest disconnected-state messages.
-- `assets/synapse-mark.svg` — AURIXA orbital-A brand mark; retained path for the existing static build configuration.
-- `manus-routes.json` — Preview route manifest.
-- `plan.md` and `TODO.md` — implementation approach and delivery status.
+`netlify.toml` sets the site publish directory to `.` and the functions directory to `netlify/functions`.
 
-## Account interface
+1. Put these files at the root of the existing `Yashika-2801/AURIXA-AI` repository, preserving the `netlify/functions/` and `assets/cursors/` folders.
+2. Keep `GEMINI_API_KEY` configured in Netlify's site environment variables for the deploy context being tested. Do not add it to the repository, frontend, or a `.env` file.
+3. Push to a non-production branch and open a pull request to obtain a Netlify Deploy Preview. Confirm the two function routes in the preview and run the regression tests above.
+4. Production remains unchanged until an authorized person merges the tested change into the branch configured as Netlify's production branch. Netlify then deploys that commit automatically.
 
-The frontend includes separate Sign Up (`#/signup`), Log In (`#/login`), My Profile (`#/profile`), Account Settings (`#/settings`), and Log Out (`#/logout`) interface routes. Forms are preview-only: submitting credentials is blocked with an explanatory notice, and no password or account data is transmitted or persisted. Profile edits and settings are temporary in-page previews and are discarded when you leave the route. Log Out explains that there is no active session to end; it does not simulate authentication or logout.
-
-Real accounts are not configured. Registration and login require an authorized secure server-side authentication provider, session handling, email verification and password recovery, authorization checks, persistent profile storage, and session revocation on logout. Do not store passwords in the browser or put secrets in frontend code.
-
-## Future integrations
-
-A future connected deployment can use server-side functions for AI and authentication and a secure database or provider for profiles. Keep API keys and service credentials server-side; do not make client-side requests with private keys. No such integrations are configured here.
+For local static UI preview, run `python3 -m http.server 3000` from the project root. Netlify Functions require Netlify's local runtime or a Netlify deploy preview; a basic static server cannot execute them.

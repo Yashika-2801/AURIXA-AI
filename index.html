@@ -2,12 +2,17 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0b1015" />
     <meta name="description" content="AURIXA AI — Intelligence Without Limits. Explore six focused intelligence workspaces in one futuristic platform." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="AURIXA AI" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>AURIXA AI — Intelligence Without Limits.</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 3 37 33H3L20 3Z' fill='none' stroke='%239b8cff' stroke-width='2.5' stroke-linejoin='round'/%3E%3Ccircle cx='20' cy='22' r='4' fill='%239b8cff'/%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="styles.css?v=synapse-modules-2" />
+    <link rel="icon" type="image/svg+xml" href="synapse-mark.svg" />
+    <link rel="apple-touch-icon" href="icons/aurixa-apple-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="styles.css?v=aurixa-ai-modules-pwa-1" />
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -49,8 +54,10 @@
         </nav>
 
         <div class="sidebar-bottom">
-          <div class="sidebar-status"><span class="status-dot" aria-hidden="true"></span><span>Frontend preview</span></div>
+          <div class="sidebar-status"><span class="status-dot" aria-hidden="true"></span><span>Gemini AI · Netlify setup</span></div>
           <p>Independent intelligences.<br />One connected workspace.</p>
+          <button class="install-button" id="pwa-install-button" type="button" hidden>Install AURIXA AI</button>
+          <p class="install-instructions" id="pwa-ios-instructions" hidden>On iPhone or iPad, tap Share, then choose “Add to Home Screen”.</p>
           <span class="version-label">FOUNDATION · V1.0</span>
         </div>
       </aside>

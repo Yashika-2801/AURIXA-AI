@@ -1,0 +1,32 @@
+{
+  "id": "./",
+  "name": "AURIXA AI — Intelligence Without Limits",
+  "short_name": "AURIXA AI",
+  "description": "Six focused AI workspaces for future scenarios, image intelligence, learning, sustainability, language, and career exploration.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0b1015",
+  "background_color": "#0b1015",
+  "icons": [
+    {
+      "src": "icons/aurixa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/aurixa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/aurixa-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -11,7 +11,7 @@ const modules = [
     code: "01 / FUTURE",
     formTitle: "Frame your scenario",
     formHint: "Start with a decision, change, or possibility.",
-    notConnected: "WHAT IF? sends the scenario details you submit to Gemini through a secure Netlify Function for analysis. This frontend does not keep a history of submitted scenarios.",
+    privacyNote: "Submitting sends this scenario to Gemini through a server-side Netlify Function. This app does not save prompts or results; avoid sensitive personal information.",
     fields: `
       <div class="field">
         <label for="scenario">Scenario to explore <span class="optional">REQUIRED</span></label>
@@ -39,25 +39,25 @@ const modules = [
     short: "PIXEL",
     name: "PIXEL",
     discipline: "Image Intelligence",
-    description: "Set up a visual question in a dedicated image workspace. Selected images can be previewed locally in this browser.",
+    description: "Ask a focused question about a selected image. Previewing stays local until you submit the image for Gemini analysis.",
     cardDescription: "Bring visual questions into one focused workspace.",
     navDescription: "Image Intelligence",
     icon: "aperture",
     code: "02 / VISUAL",
     formTitle: "Add your visual input",
     formHint: "Choose an image and describe the question behind it.",
-    notConnected: "PIXEL is not connected yet. No visual analysis was performed; the image and question were not sent or saved.",
+    privacyNote: "Submitting sends the selected image and question to Gemini through a server-side Netlify Function. The app does not save them; avoid sensitive or identifying images.",
     fields: `
       <div class="field">
-        <span class="field-label" id="image-label">Choose an image <span class="optional">OPTIONAL · LOCAL PREVIEW</span></span>
-        <input class="visually-hidden" type="file" id="image-file" name="image-file" accept="image/*" aria-labelledby="image-label" aria-describedby="image-hint" />
+        <span class="field-label" id="image-label">Choose an image <span class="optional">REQUIRED FOR ANALYSIS</span></span>
+        <input class="visually-hidden" type="file" id="image-file" name="image-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" aria-labelledby="image-label" aria-describedby="image-hint" required />
         <label class="image-dropzone" for="image-file">
           <span class="upload-symbol" aria-hidden="true">${"<svg viewBox='0 0 24 24' fill='none'><path d='M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4' stroke='currentColor' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"}</span>
           <strong>Choose an image</strong>
           <span>Browse your device · image files only</span>
           <span class="upload-cta">Select file</span>
         </label>
-        <p class="field-hint" id="image-hint">Nothing is uploaded. PNG, JPEG, WebP, GIF or AVIF up to 10 MB; preview stays in this browser.</p>
+        <p class="field-hint" id="image-hint">The preview stays in this browser; submitting sends the image to Gemini. PNG, JPEG, WebP, GIF or AVIF up to 4 MB.</p>
         <p class="selected-file-label" id="selected-file-label" aria-live="polite"></p>
         <p class="field-error" id="pixel-file-error" role="alert" hidden></p>
         <button class="quiet-button remove-image-button" type="button" id="remove-image" hidden>Remove selected image</button>
@@ -80,7 +80,7 @@ const modules = [
     code: "03 / LEARNING",
     formTitle: "Set up a study session",
     formHint: "Add a subject and the material you want to learn from.",
-    notConnected: "MINDMATE is not connected yet. No summary, quiz, or flashcards were generated; your study material was not sent or saved.",
+    privacyNote: "Submitting sends your study material and choices to Gemini through a server-side Netlify Function. The app does not save prompts or results; share only material you may submit.",
     fields: `
       <div class="field-row">
         <div class="field">
@@ -95,7 +95,7 @@ const modules = [
       <div class="field">
         <label for="learning-goal">Study material or learning question <span class="optional">REQUIRED</span></label>
         <textarea id="learning-goal" name="learning-goal" required maxlength="5000" placeholder="Paste your notes, a short passage, or the concept you want to understand…"></textarea>
-        <p class="field-hint">Use material you have permission to share. It stays in this page.</p>
+        <p class="field-hint">Use material you have permission to share. Submitting sends it to Gemini for this response; it is not saved by this app.</p>
       </div>`,
     layout: "study"
   },
@@ -111,7 +111,9 @@ const modules = [
     code: "04 / ENVIRONMENT",
     formTitle: "Your everyday context",
     formHint: "A useful starting point for a habit-focused assessment.",
-    notConnected: "Your environmental guidance is generated locally in your browser. No personal information is sent to an external AI service.",      <div class="field-row">
+    privacyNote: "Submitting sends your environmental question and selected context to Gemini through a server-side Netlify Function. The app does not save prompts or results.",
+    fields: `
+      <div class="field-row">
         <div class="field">
           <label for="location">Location or region <span class="optional">OPTIONAL</span></label>
           <input id="location" name="location" type="text" maxlength="120" placeholder="e.g. Vancouver, Canada" />
@@ -148,7 +150,7 @@ const modules = [
     code: "05 / LANGUAGE",
     formTitle: "How are you feeling today?",
     formHint: "Choose a feeling, write a little, or do both. Share only what feels comfortable.",
-    notConnected: "EMOTION LENS has no connected AI analysis service. Your writing stays in this page only: it is not transmitted or saved and is discarded when you leave.",
+    privacyNote: "Submitting sends only the feeling, writing, and context you choose to Gemini through a server-side Netlify Function. The app does not save prompts or results; avoid names and sensitive details.",
     fields: `
       <div class="emotion-welcome"><p>Sometimes, it's difficult to put feelings into words. Let's understand what's behind them, together.</p></div>
       <fieldset class="feeling-fieldset"><legend>Choose what feels closest <span class="optional">OPTIONAL</span></legend><div class="feeling-options">
@@ -166,7 +168,7 @@ const modules = [
       <div class="field">
         <label for="language-task">A message or piece of writing <span class="optional">OPTIONAL</span></label>
         <textarea id="language-task" name="language-task" maxlength="3000" placeholder="Share a message or passage you'd like to reflect on…"></textarea>
-        <p class="field-hint">Avoid names or identifying details. Nothing is sent or saved in this preview.</p>
+        <p class="field-hint">Avoid names or identifying details. Submitting sends this text to Gemini; it is not saved by this app.</p>
       </div>
       <div class="field-row">
         <div class="field">
@@ -192,7 +194,7 @@ const modules = [
     code: "06 / CAREER",
     formTitle: "Start with what makes you, you",
     formHint: "Capture interests and strengths before looking at pathways.",
-    notConnected: "FUTURE CV is not connected yet. No career pathways or recommendations were generated; your details were not sent or saved.",
+    privacyNote: "Submitting sends your interests, strengths, and selected career focus to Gemini through a server-side Netlify Function. The app does not save prompts or results.",
     fields: `
       <div class="field">
         <label for="target-role">Interests and topics you enjoy <span class="optional">REQUIRED</span></label>
@@ -334,11 +336,11 @@ function renderFormPanel(module, fields) {
     <form class="workspace-panel tool-form" data-workspace-form="${module.id}" aria-labelledby="form-heading-${module.id}" novalidate>
       <div class="tool-panel-heading">
         <div><span class="tool-step">${module.code}</span><h2 id="form-heading-${module.id}">${module.formTitle}</h2><p>${module.formHint}</p></div>
-        <span class="local-tag">${module.id === "what-if" ? "GEMINI AI" : "LOCAL DRAFT"}</span>
+        <span class="local-tag">GEMINI AI</span>
       </div>
       <div class="form-fields">${fields}</div>
       <div class="form-actions">
-        <p class="form-disclaimer">${module.id === "what-if" ? "Submitting sends these scenario details to Gemini for analysis. Do not include sensitive personal information." : "Frontend preview only. Generate does not send or save your input."}</p>
+        <p class="form-disclaimer">Submitting sends your chosen input to Gemini for analysis. Avoid sensitive personal information; this app does not save prompts or results.</p>
         <button class="primary-button" type="submit">Generate ${icon("arrow")}</button>
       </div>
     </form>`;
@@ -346,6 +348,20 @@ function renderFormPanel(module, fields) {
 
 function renderOutputPlaceholder(title, detail, symbol = "·") {
   return `<div class="output-placeholder"><span class="output-symbol" aria-hidden="true">${symbol}</span><strong>${title}</strong><p>${detail}</p></div>`;
+}
+
+function renderModuleAiResult(module) {
+  const titles = {
+    pixel: "Image analysis",
+    mindmate: "Study materials",
+    greenmind: "Environmental reflection",
+    "emotion-lens": "Supportive language reflection",
+    "future-cv": "Career pathways to explore"
+  };
+  return `<section class="workspace-panel module-ai-result" id="module-ai-result" aria-labelledby="module-ai-result-title" aria-live="polite" hidden>
+    <div class="tool-panel-heading"><div><span class="tool-step">GEMINI · AI-GENERATED RESPONSE</span><h2 id="module-ai-result-title">${titles[module.id]}</h2><p>Review the response as a starting point; verify important details independently.</p></div><span class="local-tag">GEMINI</span></div>
+    <pre id="module-ai-result-text"></pre>
+  </section>`;
 }
 
 function renderWorkspaceBody(module) {
@@ -376,12 +392,12 @@ function renderWorkspaceBody(module) {
         <section class="workspace-panel pixel-workspace" aria-labelledby="pixel-workspace-heading">
           <div class="tool-panel-heading"><div><span class="tool-step">IMAGE CANVAS</span><h2 id="pixel-workspace-heading">Visual workspace</h2><p>A browser-local preview area for your selected image.</p></div><span class="canvas-tag">LOCAL ONLY</span></div>
           <div class="pixel-preview" id="pixel-preview">
-            <div class="pixel-preview-empty" id="pixel-preview-empty"><span class="preview-aperture">${icon("aperture")}</span><strong>Your visual space</strong><p>Choose an image to see it here. Nothing will be uploaded.</p><span class="preview-corners corner-tl"></span><span class="preview-corners corner-tr"></span><span class="preview-corners corner-bl"></span><span class="preview-corners corner-br"></span></div>
+            <div class="pixel-preview-empty" id="pixel-preview-empty"><span class="preview-aperture">${icon("aperture")}</span><strong>Your visual space</strong><p>Choose an image to preview it here. It is sent to Gemini only when you submit.</p><span class="preview-corners corner-tl"></span><span class="preview-corners corner-tr"></span><span class="preview-corners corner-bl"></span><span class="preview-corners corner-br"></span></div>
             <img id="pixel-preview-image" alt="Locally selected image preview" hidden />
             <span class="preview-local-label" id="preview-local-label" hidden>LOCAL PREVIEW</span>
           </div>
           <div class="visual-readouts">
-            <div class="visual-readout"><span class="readout-label">VISUAL CUES</span><strong>Not analyzed</strong><p>Awaiting a connected AI service</p></div>
+            <div class="visual-readout"><span class="readout-label">VISUAL CUES</span><strong>Not analyzed</strong><p>Submit an image for Gemini analysis</p></div>
             <div class="visual-readout"><span class="readout-label">QUESTION</span><strong>Ready to frame</strong><p>Use the prompt field on the left</p></div>
           </div>
           <p class="panel-footnote">The preview is created locally in your browser and cleared when you leave PIXEL.</p>
@@ -393,11 +409,11 @@ function renderWorkspaceBody(module) {
       <div class="module-body study-layout">
         ${form}
         <section class="study-outputs" aria-labelledby="study-outputs-heading">
-          <div class="section-title-row"><div><span class="tool-step">STUDY FORMATS</span><h2 id="study-outputs-heading">Three ways to study</h2><p>Each section is a placeholder until MINDMATE is connected.</p></div><span class="formats-count">03 FORMATS</span></div>
+          <div class="section-title-row"><div><span class="tool-step">STUDY FORMATS</span><h2 id="study-outputs-heading">Three ways to study</h2><p>Gemini returns a summary, quiz questions, and flashcards below.</p></div><span class="formats-count">03 FORMATS</span></div>
           <div class="study-output-grid">
-            <article class="study-output-card output-summary"><span class="study-output-icon" aria-hidden="true">≡</span><span class="study-output-type">READ & REVIEW</span><h3>Summary</h3><p>A concise overview of your learning material.</p>${renderOutputPlaceholder("No summary yet", "Summary content will appear here when connected.", "S")}</article>
-            <article class="study-output-card output-quiz"><span class="study-output-icon" aria-hidden="true">?</span><span class="study-output-type">CHECK UNDERSTANDING</span><h3>Quiz</h3><p>Questions to help you revisit key ideas.</p>${renderOutputPlaceholder("No quiz yet", "Quiz questions will appear here when connected.", "Q")}</article>
-            <article class="study-output-card output-flashcards"><span class="study-output-icon" aria-hidden="true">▤</span><span class="study-output-type">PRACTICE RECALL</span><h3>Flashcards</h3><p>Short prompts for active recall practice.</p>${renderOutputPlaceholder("No flashcards yet", "Study cards will appear here when connected.", "F")}</article>
+            <article class="study-output-card output-summary"><span class="study-output-icon" aria-hidden="true">≡</span><span class="study-output-type">READ & REVIEW</span><h3>Summary</h3><p>A concise overview of your learning material.</p>${renderOutputPlaceholder("No summary yet", "Submit your material to receive a summary.", "S")}</article>
+            <article class="study-output-card output-quiz"><span class="study-output-icon" aria-hidden="true">?</span><span class="study-output-type">CHECK UNDERSTANDING</span><h3>Quiz</h3><p>Questions to help you revisit key ideas.</p>${renderOutputPlaceholder("No quiz yet", "Submit your material to receive quiz questions.", "Q")}</article>
+            <article class="study-output-card output-flashcards"><span class="study-output-icon" aria-hidden="true">▤</span><span class="study-output-type">PRACTICE RECALL</span><h3>Flashcards</h3><p>Short prompts for active recall practice.</p>${renderOutputPlaceholder("No flashcards yet", "Submit your material to receive flashcards.", "F")}</article>
           </div>
         </section>
       </div>`;
@@ -432,12 +448,12 @@ function renderWorkspaceBody(module) {
       <div class="module-body emotion-layout">
         ${form}
         <section class="workspace-panel emotion-insights" aria-labelledby="emotion-insights-heading">
-          <div class="tool-panel-heading"><div><span class="tool-step">COMMUNICATION LENS</span><h2 id="emotion-insights-heading">Insights workspace</h2><p>These sections remain empty until text analysis is connected.</p></div><span class="lens-glyph" aria-hidden="true">${icon("quote")}</span></div>
+          <div class="tool-panel-heading"><div><span class="tool-step">COMMUNICATION LENS</span><h2 id="emotion-insights-heading">Insights workspace</h2><p>Gemini offers a supportive, non-diagnostic reflection below.</p></div><span class="lens-glyph" aria-hidden="true">${icon("quote")}</span></div>
           <div class="emotion-results-grid">
             ${[["Possible emotional tone","No tone analysis available yet."],["Important words & phrases","Key phrases will appear only when connected."],["Communication style","No communication patterns have been analyzed."],["A gentle interpretation","No interpretation has been generated."],["A reflective question","A personalized reflection question is not available yet."]].map(([title,detail],i)=>`<article class="emotion-insight-card"><span class="tool-step">0${i+1} · REFLECTION</span><h3>${title}</h3><p>${detail}</p></article>`).join("")}
           </div>
           <div class="emotion-reflection-prompts"><span class="tool-step">GENTLE PROMPTS · NOT AI ANALYSIS</span><p>“Does this interpretation resonate with you?”</p><p>“Would you like to explore this feeling a little further?”</p></div>
-          <p class="panel-footnote">Your selected feeling is your own check-in, not an AI conclusion. Nothing here is diagnostic or generated by AI.</p>
+          <p class="panel-footnote">The AI response is not a diagnosis or substitute for professional support.</p>
         </section>
       </div>`;
   }
@@ -451,8 +467,8 @@ function renderWorkspaceBody(module) {
           <div class="pathway-stage stage-strength"><span class="stage-orb">02</span><strong>Strengths</strong><p>What you bring to it</p></div><span class="pathway-connector"></span>
           <div class="pathway-stage stage-path"><span class="stage-orb">03</span><strong>Pathways</strong><p>Options to explore</p></div>
         </div>
-        <div class="pathway-placeholder">${renderOutputPlaceholder("Your map starts here", "Pathway ideas and skill bridges will appear only when FUTURE CV is connected.", "↗")}</div>
-        <p class="panel-footnote">Career exploration is open-ended. No roles or recommendations are generated here.</p>
+        <div class="pathway-placeholder">${renderOutputPlaceholder("Your map starts here", "Gemini pathway ideas and skill bridges appear below after you submit.", "↗")}</div>
+        <p class="panel-footnote">Career suggestions are exploratory, not guarantees. Verify requirements and local opportunities.</p>
       </section>
     </div>`;
 }
@@ -470,8 +486,9 @@ function renderWorkspace(module) {
         ${renderModuleArt(module.id)}
       </section>
       ${renderWorkspaceBody(module)}
+      ${module.id === "what-if" ? "" : renderModuleAiResult(module)}
       <div class="connection-status" id="connection-status" role="status" aria-live="polite" hidden></div>
-      <aside class="workspace-note">${icon("info")}<p>${module.notConnected}</p></aside>
+      <aside class="workspace-note">${icon("info")}<p>${module.privacyNote}</p></aside>
     </div>`;
   setActiveNavigation(module.id);
   const form = app.querySelector("[data-workspace-form]");
@@ -489,6 +506,10 @@ function clearWorkspaceStatus() {
   if (!status) return;
   status.hidden = true;
   status.classList.remove("is-error");
+  const moduleResult = document.getElementById("module-ai-result");
+  if (moduleResult) moduleResult.hidden = true;
+  const moduleResultText = document.getElementById("module-ai-result-text");
+  if (moduleResultText) moduleResultText.textContent = "";
   app.querySelectorAll('[aria-invalid="true"]').forEach((field) => field.removeAttribute("aria-invalid"));
   if (app.dataset.module === "what-if") {
     const result = document.getElementById("what-if-generated-result");
@@ -501,6 +522,24 @@ function clearWorkspaceStatus() {
     if (footnote) footnote.textContent = "These are analysis categories only. No forecast or outcome is generated until you submit a scenario.";
     const waitingTag = document.getElementById("what-if-waiting-tag");
     if (waitingTag) waitingTag.innerHTML = "<span></span> AWAITING INPUT";
+  }
+  if (app.dataset.module === "pixel") {
+    const readouts = app.querySelectorAll(".visual-readout");
+    if (readouts[0]) { readouts[0].querySelector("strong").textContent = "Not analyzed"; readouts[0].querySelector("p").textContent = "Submit an image for Gemini analysis"; }
+  }
+  if (app.dataset.module === "mindmate") {
+    app.querySelectorAll(".study-output-card .output-placeholder").forEach((placeholder, index) => {
+      placeholder.querySelector("strong").textContent = ["No summary yet", "No quiz yet", "No flashcards yet"][index];
+      placeholder.querySelector("p").textContent = ["Summary content will appear here after submission.", "Quiz questions will appear here after submission.", "Study cards will appear here after submission."][index];
+    });
+  }
+  if (app.dataset.module === "emotion-lens") {
+    const details = ["No tone analysis available yet.", "Key phrases will appear after submission.", "No communication patterns have been analyzed.", "No interpretation has been generated.", "A reflective question will appear after submission."];
+    app.querySelectorAll(".emotion-insight-card p").forEach((paragraph, index) => { paragraph.textContent = details[index] || ""; });
+  }
+  if (app.dataset.module === "future-cv") {
+    const placeholder = app.querySelector(".pathway-placeholder .output-placeholder");
+    if (placeholder) { placeholder.querySelector("strong").textContent = "Your map starts here"; placeholder.querySelector("p").textContent = "Gemini pathway ideas and skill bridges appear below after you submit."; }
   }
 }
 
@@ -517,8 +556,8 @@ function handleImageSelection(event) {
     clearSelectedImage(false);
     return;
   }
-  if (file.size > 10 * 1024 * 1024) {
-    showPixelFileError("This image is larger than 10 MB. Choose a smaller image to preview it locally.");
+  if (file.size > 4 * 1024 * 1024) {
+    showPixelFileError("This image is larger than 4 MB. Choose a smaller image for Gemini analysis.");
     event.currentTarget.value = "";
     clearSelectedImage(false);
     return;
@@ -592,14 +631,105 @@ async function handleWorkspaceSubmit(event, module) {
     await submitWhatIfAnalysis(form, status);
     return;
   }
+  await submitModuleAiAnalysis(form, status, module);
+}
+
+function formValue(form, name) {
+  return String(form.elements.namedItem(name)?.value || "").trim();
+}
+
+async function encodeImageFile(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
+async function buildModuleAiPayload(form, module) {
+  if (module.id === "pixel") {
+    const file = form.elements.namedItem("image-file").files?.[0];
+    if (!file) throw new Error("Choose an image before submitting PIXEL analysis.");
+    if (file.size > 4 * 1024 * 1024) throw new Error("Choose an image smaller than 4 MB.");
+    return { module: module.id, question: formValue(form, "visual-question"), image: { mimeType: file.type, data: await encodeImageFile(file) } };
+  }
+  if (module.id === "mindmate") {
+    return { module: module.id, subject: formValue(form, "subject"), level: formValue(form, "level"), material: formValue(form, "learning-goal") };
+  }
+  if (module.id === "greenmind") {
+    return { module: module.id, region: formValue(form, "location"), focus: formValue(form, "environment-focus"), habits: [...form.querySelectorAll('input[name="habit-area"]:checked')].map((input) => input.value), question: formValue(form, "environment-question") };
+  }
+  if (module.id === "emotion-lens") {
+    return { module: module.id, feeling: form.querySelector('input[name="emotion-feeling"]:checked')?.value || "", description: formValue(form, "feeling-description"), message: formValue(form, "language-task"), audience: formValue(form, "language-context"), goal: formValue(form, "communication-goal") };
+  }
+  return { module: module.id, interests: formValue(form, "target-role"), strengths: formValue(form, "experience"), focus: formValue(form, "career-focus") };
+}
+
+function updateModulePlaceholders(module) {
+  if (module.id === "pixel") {
+    const readouts = app.querySelectorAll(".visual-readout");
+    if (readouts[0]) { readouts[0].querySelector("strong").textContent = "Image reviewed"; readouts[0].querySelector("p").textContent = "Gemini response appears below"; }
+    if (readouts[1]) { readouts[1].querySelector("strong").textContent = "Question answered"; readouts[1].querySelector("p").textContent = "See the response below"; }
+  } else if (module.id === "mindmate") {
+    app.querySelectorAll(".study-output-card .output-placeholder").forEach((placeholder) => {
+      placeholder.querySelector("strong").textContent = "Gemini response ready";
+      placeholder.querySelector("p").textContent = "Review this section in the complete study response below.";
+    });
+  } else if (module.id === "emotion-lens") {
+    app.querySelectorAll(".emotion-insight-card p").forEach((paragraph) => { paragraph.textContent = "Review the full supportive reflection below."; });
+  } else if (module.id === "future-cv") {
+    const placeholder = app.querySelector(".pathway-placeholder .output-placeholder");
+    if (placeholder) { placeholder.querySelector("strong").textContent = "Gemini suggestions ready"; placeholder.querySelector("p").textContent = "Review pathway ideas and skill bridges below."; }
+  }
+}
+
+async function submitModuleAiAnalysis(form, status, module) {
+  const button = form.querySelector('button[type="submit"]');
+  const originalButton = button.innerHTML;
+  const controls = [...form.elements];
+  const previousDisabledStates = controls.map((control) => control.disabled);
+  const result = document.getElementById("module-ai-result");
+  const resultText = document.getElementById("module-ai-result-text");
+  result.hidden = true;
+  resultText.textContent = "";
   status.hidden = false;
   status.classList.remove("is-error");
-  if (module.id === "pixel") {
-    status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("info")}</span><span><strong>No image analysis was run.</strong><span>${module.notConnected} The frontend can check that your question is not blank but cannot reliably judge whether unusual text is meaningful; please review it yourself.</span></span>`;
-  } else if (module.id === "emotion-lens") {
-    status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("info")}</span><span><strong>Thank you for sharing. No interpretation was generated.</strong><span>${module.notConnected} The selected feeling is your own check-in, not an AI assessment. Does this interpretation resonate with you? is a reflection prompt only; no interpretation is present.</span></span>`;
-  } else {
-    status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("info")}</span><span><strong>No analysis was run.</strong><span>${module.notConnected}</span></span>`;
+  status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("info")}</span><span><strong>Sending to Gemini</strong><span>Your input is being processed by the secure server-side function.</span></span>`;
+  controls.forEach((control) => { control.disabled = true; });
+  form.setAttribute("aria-busy", "true");
+  button.setAttribute("aria-busy", "true");
+  button.textContent = "Analyzing…";
+
+  try {
+    const payload = await buildModuleAiPayload(form, module);
+    const response = await fetch("/.netlify/functions/aurixa-ai", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(35000)
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(typeof data?.error === "string" ? data.error : `The analysis service returned HTTP ${response.status}.`);
+    if (!data || typeof data.text !== "string" || !data.text.trim()) throw new Error("Gemini returned no analysis. Please try again.");
+    if (!form.isConnected) return;
+    resultText.textContent = data.text.trim();
+    result.hidden = false;
+    updateModulePlaceholders(module);
+    status.innerHTML = `<span class="status-icon" aria-hidden="true">${icon("sparkle")}</span><span><strong>Gemini response ready</strong><span>The response is shown as plain text and was not saved by this app.</span></span>`;
+  } catch (error) {
+    if (!form.isConnected) return;
+    status.classList.add("is-error");
+    status.textContent = error.name === "TimeoutError" || error.name === "AbortError"
+      ? "The analysis timed out. Please try again."
+      : error instanceof TypeError
+        ? "Could not reach the AI service. Check the connection and confirm the Netlify Function is deployed."
+        : error.message || "The analysis could not be completed. Please try again.";
+  } finally {
+    controls.forEach((control, index) => { control.disabled = previousDisabledStates[index]; });
+    form.removeAttribute("aria-busy");
+    button.removeAttribute("aria-busy");
+    button.innerHTML = originalButton;
   }
 }
 
@@ -927,6 +1057,45 @@ function renderRoute() {
   closeSidebar();
 }
 
+function initPwa() {
+  const installButton = document.getElementById("pwa-install-button");
+  const installInstructions = document.getElementById("pwa-ios-instructions");
+  const isInstalled = window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+  let installPrompt = null;
+
+  if (installInstructions && !isInstalled) {
+    const isAppleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent)
+      || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    installInstructions.textContent = isAppleMobile
+      ? "On iPhone or iPad, tap Share, then choose ‘Add to Home Screen’."
+      : "If no install button appears, open your browser menu and choose ‘Install app’ or ‘Add to Home Screen’.";
+    installInstructions.hidden = false;
+  }
+
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    if (installButton && !isInstalled) installButton.hidden = false;
+  });
+  window.addEventListener("appinstalled", () => {
+    installPrompt = null;
+    if (installButton) installButton.hidden = true;
+    if (installInstructions) installInstructions.hidden = true;
+  });
+  installButton?.addEventListener("click", async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = null;
+    installButton.hidden = true;
+  });
+
+  if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
+      .catch((error) => console.warn("AURIXA offline support could not be enabled.", error?.name || "registration error"));
+  }
+}
+
 buildNavigation();
 sidebarToggle.addEventListener("click", () => {
   const isOpen = appShell.classList.toggle("sidebar-open");
@@ -935,6 +1104,6 @@ sidebarToggle.addEventListener("click", () => {
 });
 document.querySelector("[data-sidebar-close]").addEventListener("click", closeSidebar);
 window.addEventListener("hashchange", renderRoute);
+initPwa();
 if (!window.location.hash) window.history.replaceState(null, "", "#/home");
 renderRoute();
-

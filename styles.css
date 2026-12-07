@@ -794,3 +794,84 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .settings-row { align-items:flex-start; flex-direction:column; padding:11px 0; }
 }
 @media(prefers-reduced-motion:reduce) { .account-route-card,.topbar-account-links a,.account-primary-button { transition:none; } .account-route-card:hover,.topbar-account-links a:hover,.account-primary-button:hover { transform:none; } }
+
+
+/* AI result layout, route motion, responsive overflow guard, and PWA controls. */
+#app > * { animation: aurixa-route-enter .26s cubic-bezier(.2,.72,.25,1) both; }
+@keyframes aurixa-route-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.module-page, .module-body, .module-body > *, .module-page .workspace-panel, .module-page .tool-form,
+.module-page .form-fields, .module-page .field-row > *, .module-hero-copy, .study-output-grid,
+.emotion-results-grid, .module-ai-result { min-width: 0; }
+.module-ai-result pre {
+  max-width: 100%;
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: #d8e2e4;
+  font: 10px/1.8 ui-sans-serif, system-ui, sans-serif;
+}
+.what-if-generated-result pre { max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
+.primary-button[aria-busy="true"]::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(9,15,21,.25);
+  border-top-color: #0b1015;
+  border-radius: 50%;
+  content: "";
+  animation: aurixa-spin .72s linear infinite;
+}
+@keyframes aurixa-spin { to { transform: rotate(360deg); } }
+.install-button {
+  display: inline-flex;
+  width: 100%;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 10px;
+  padding: 0 10px;
+  border: 1px solid rgba(167,139,250,.45);
+  border-radius: 7px;
+  color: #e1dcff;
+  background: rgba(167,139,250,.1);
+  font-size: 9px;
+  font-weight: 680;
+  cursor: pointer;
+}
+.install-button:hover { background: rgba(167,139,250,.18); }
+.install-button[hidden], .install-instructions[hidden] { display: none; }
+.install-instructions { margin: 0 0 12px !important; color: #a8afb8 !important; font-size: 9px !important; line-height: 1.6 !important; }
+@media (hover: hover) and (pointer: fine) {
+  .module-page[data-module="what-if"] { --module-cursor: url("assets/cursors/what-if.png"); }
+  .module-page[data-module="pixel"] { --module-cursor: url("assets/cursors/pixel.png"); }
+  .module-page[data-module="mindmate"] { --module-cursor: url("assets/cursors/mindmate.png"); }
+  .module-page[data-module="greenmind"] { --module-cursor: url("assets/cursors/greenmind.png"); }
+  .module-page[data-module="emotion-lens"] { --module-cursor: url("assets/cursors/emotion-lens.png"); }
+  .module-page[data-module="future-cv"] { --module-cursor: url("assets/cursors/future-cv.png"); }
+  .module-page[data-module] { cursor: var(--module-cursor) 2 2, auto; }
+  .module-page[data-module] a, .module-page[data-module] button, .module-page[data-module] label,
+  .module-page[data-module] select, .module-page[data-module] input[type="checkbox"],
+  .module-page[data-module] input[type="radio"] { cursor: var(--module-cursor) 2 2, pointer; }
+  .module-page[data-module] input:not([type="checkbox"]):not([type="radio"]),
+  .module-page[data-module] textarea { cursor: text; }
+}
+@media (max-width: 560px) {
+  html, body { max-width: 100%; }
+  .app-shell, .main-column, #app, .page-content, .module-page, .module-body, .module-hero,
+  .module-page .workspace-panel { min-width: 0; }
+  .topbar, .topbar-right, .breadcrumbs { min-width: 0; }
+  .module-page, .module-body, .module-body > *, .module-page .workspace-panel { max-width: 100%; }
+  .module-hero-copy { overflow-wrap: anywhere; }
+  .module-ai-result pre { font-size: 9px; }
+}
+@media (max-width: 480px) {
+  .module-page .module-hero-copy { max-width: min(76%, calc(100% - 80px)); }
+  .module-page .module-art { right: 0; margin: 0; transform-origin: right center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app > * { animation: none; }
+  .primary-button[aria-busy="true"]::before { animation: none; }
+  .install-button { transition: none; }
+}
