@@ -111,9 +111,7 @@ const modules = [
     code: "04 / ENVIRONMENT",
     formTitle: "Your everyday context",
     formHint: "A useful starting point for a habit-focused assessment.",
-    notConnected: "GREENMIND is not connected yet. No sustainability assessment or personalized suggestions were produced; your details were not sent or saved.",
-    fields: `
-      <div class="field-row">
+    notConnected: "Your environmental guidance is generated locally in your browser. No personal information is sent to an external AI service.",      <div class="field-row">
         <div class="field">
           <label for="location">Location or region <span class="optional">OPTIONAL</span></label>
           <input id="location" name="location" type="text" maxlength="120" placeholder="e.g. Vancouver, Canada" />
